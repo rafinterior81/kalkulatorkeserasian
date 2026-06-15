@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kalkulator Keserasian Abjadun</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Inter:wght@300;400;600&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        .arabic-font { font-family: 'Amiri', serif; }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen p-4 flex justify-center">
+
+    <div class="max-w-2xl w-full bg-white rounded-2xl shadow-xl overflow-hidden mb-8">
+        <div class="p-6 bg-emerald-800 text-white text-center">
+            <h1 class="text-2xl font-bold">Kalkulator Keserasian Abjadun</h1>
+            <p class="text-emerald-100 text-sm mt-1">Sesuai Database & Kaidah Transliterasi</p>
+        </div>
+
+        <div class="p-6">
+            <div class="mb-8 p-6 bg-indigo-50 rounded-2xl border border-indigo-100">
+                <h3 class="text-lg font-bold text-indigo-900 mb-4 flex items-center">
+                    <span class="mr-2">🤖</span> AI Transliterasi Nama (Otomatis)
+                </h3>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <input type="text" id="latin1" oninput="aiConvert()" class="w-full px-4 py-2 border border-indigo-200 rounded-lg focus:ring-indigo-500" placeholder="Nama 1 (Contoh: Ahmad)">
+                    <input type="text" id="latin2" oninput="aiConvert()" class="w-full px-4 py-2 border border-indigo-200 rounded-lg focus:ring-indigo-500" placeholder="Nama 2 (Contoh: Fatimah)">
+                </div>
+            </div>
+
+            <div class="space-y-4 pt-4 border-t border-indigo-100">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">Nama Pasangan 1 (Arab)</label>
+                    <input type="text" id="name1" dir="rtl" class="mt-1 block w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-emerald-500 focus:border-emerald-500 arabic-font text-3xl" placeholder="مثلاً: أَحْمَد">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">Nama Pasangan 2 (Arab)</label>
+                    <input type="text" id="name2" dir="rtl" class="mt-1 block w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-emerald-500 focus:border-emerald-500 arabic-font text-3xl" placeholder="مثلاً: فَاطِمَة">
+                </div>
+                <button onclick="calculate()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 px-4 rounded-lg transition duration-200 shadow-md">
+                    Hitung Keserasian
+                </button>
+            </div>
+
+            <div id="resultArea" class="hidden mt-8 p-4 border-t border-gray-100">
+                <div class="text-center">
+                    <h2 class="text-gray-600 text-sm font-medium mb-4">Rincian Perhitungan</h2>
+                    <div id="breakdown" class="text-sm text-gray-600 mb-6 font-mono"></div>
+                    <h2 class="text-gray-600 text-sm font-medium">Hasil Akhir</h2>
+                    <div id="resultValue" class="text-4xl font-bold text-emerald-800 my-2">0</div>
+                    <p id="resultInterpretation" class="text-gray-700 leading-relaxed font-semibold p-3 bg-emerald-50 rounded-lg"></p>
+                    
+                    <div id="suggestionArea" class="mt-6 p-4 bg-amber-50 border border-amber-200 rounded-lg hidden">
+                        <h3 class="text-amber-800 font-bold mb-2">💡 Rekomendasi Nama Terbaik (Target 2, 4, 8)</h3>
+                        <p id="suggestionText" class="text-amber-700 text-sm"></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="p-6 bg-gray-50 border-t">
+            <h3 class="text-lg font-bold text-gray-800 mb-4 text-center">Tabel Referensi Hasil</h3>
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm text-left text-gray-600">
+                    <thead class="text-xs text-gray-700 uppercase bg-gray-200">
+                        <tr><th class="px-4 py-2">Sisa</th><th class="px-4 py-2">Makna</th></tr>
+                    </thead>
+                    <tbody id="refTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const DATABASE_NAMA = {
+            "rais ridjali": "رَئِيس رِجَالِي", "salsabilah": "سَلْسَبِيلَة", "fadhilah": "فَضِيلَة",
+            "ja'far": "جَعْفَر", "jafar": "جَعْفَر", "maria": "مَارِيَا", "daniel": "دَانِيَال", "robert": "رُوبِرْت",
+            "adam": "آدَم", "idris": "إِدْرِيس", "nuh": "نُوح", "hud": "هُود", "saleh": "صَالِح",
+            "ibrahim": "إِبْرَاهِيم", "ismail": "إِسْمَاعِيل", "ishaq": "إِسْحَاق", "yaqub": "يَعْقُوب", "yusuf": "يُوسُف",
+            "ayyub": "أَيُّوب", "syuaib": "شُعَيْب", "lut": "لُوط", "musa": "مُوسَى", "harun": "هَارُون",
+            "dzulkifli": "ذُو الْكِفْل", "daud": "دَاوُد", "sulaiman": "سُلَيْمَان", "ilyas": "إِلْيَاس", "ilyasa": "الْيَسَع",
+            "yunus": "يُونُس", "zakaria": "زَكَرِيَّا", "yahya": "يَحْيَى", "isa": "عِيسَى", "muhammad": "مُحَمَّد",
+            "abu bakar": "أَبُو بَكْر", "umar": "عُمَر", "utsman": "عُثْمَان", "ali": "عَلِيّ", "talhah": "طَلْحَة",
+            "zubair": "الزُّبَيْر", "saad": "سَعْد", "abdurrahman": "عَبْدُ الرَّحْمَن", "bilal": "بِلَال", "ammar": "عَمَّار",
+            "salman": "سَلْمَان", "hudzaifah": "حُذَيْفَة", "muadz": "مُعَاذ", "anas": "أَنَس",
+            "ahmad": "أَحْمَد", "hamid": "حَمِيد", "mahmud": "مَحْمُود", "mustafa": "مُصْطَفَى", "abdullah": "عَبْدُ الله",
+            "abdurrahim": "عَبْدُ الرَّحِيم", "abdurrauf": "عَبْدُ الرَّؤُوف", "abdulaziz": "عَبْدُ الْعَزِيز", "abdul malik": "عَبْدُ الْمَلِك",
+            "abdul wahab": "عَبْدُ الْوَهَّاب", "abdul qadir": "عَبْدُ الْقَادِر", "abdul karim": "عَبْدُ الْكَرِيم", "abdul latif": "عَبْدُ اللَّطِيف",
+            "abdul hakim": "عَبْدُ الْحَكِيم", "abdul majid": "عَبْدُ الْمَجِيد", "abdul jalil": "عَبْدُ الْجَلِيل", "abdul basith": "عَبْدُ الْبَاسِط",
+            "abdul ghani": "عَبْدُ الْغَنِي", "abdul bari": "عَبْدُ الْبَارِي", "abdul hafiz": "عَبْدُ الْحَفِيظ",
+            "hasan": "حَسَن", "husain": "حُسَيْن", "hamzah": "حَمْزَة", "khalid": "خَالِد", "walid": "وَلِيد", "thariq": "طَارِق",
+            "zaid": "زَيْد", "zaidan": "زَيْدَان", "fahmi": "فَهْمِي", "fahri": "فَخْرِي", "fauzan": "فَوْزَان", "fauzi": "فَوْزِي",
+            "fathurrahman": "فَتْحُ الرَّحْمَن", "rizki": "رِزْقِي", "rizky": "رِزْقِي", "rahmat": "رَحْمَت", "rahman": "رَحْمَان",
+            "rahim": "رَحِيم", "nurhadi": "نُورْهَادِي", "nuruddin": "نُورُ الدِّين", "syamsuddin": "شَمْسُ الدِّين", "jalaluddin": "جَلَالُ الدِّين",
+            "burhanuddin": "بُرْهَانُ الدِّين", "sirajuddin": "سِرَاجُ الدِّين", "akbar": "أَكْبَر", "iqbal": "إِقْبَال", "ikhsan": "إِحْسَان",
+            "ihsan": "إِحْسَان", "ilham": "إِلْهَام", "iman": "إِيمَان", "azhar": "أَزْهَر", "aziz": "عَزِيز", "arif": "عَارِف", "arief": "عَارِف",
+            "asyraf": "أَشْرَف", "ashraf": "أَشْرَف", "hafiz": "حَافِظ", "hafidz": "حَافِظ", "ridwan": "رِضْوَان", "ridho": "رِضَا",
+            "luqman": "لُقْمَان", "mansur": "مَنْصُور", "munir": "مُنِير", "nadir": "نَادِر", "nasir": "نَاصِر", "qasim": "قَاسِم",
+            "qadir": "قَادِر", "rasyid": "رَشِيد", "rashid": "رَشِيد", "syakir": "شَاكِر", "syakur": "شَكُور", "taufik": "تَوْفِيق",
+            "tofik": "تَوْفِيق", "wahid": "وَاحِد", "yahya": "يَحْيَى", "yasin": "يَاسِين", "zaki": "زَكِي", "zakiy": "زَكِي",
+            "zulfan": "ذُو الْفَان", "zulkifli": "ذُو الْكِفْل", "zulkarnaen": "ذُو الْقَرْنَيْن", "fatimah": "فَاطِمَة",
+            "fatimah azzahra": "فَاطِمَة الزَّهْرَاء", "aisyah": "عَائِشَة", "khadijah": "خَدِيجَة", "hafsah": "حَفْصَة",
+            "zainab": "زَيْنَب", "ummu kultsum": "أُمُّ كُلْثُوم", "ruqayyah": "رُقَيَّة", "sumayyah": "سُمَيَّة", "asma": "أَسْمَاء",
+            "asmaul": "أَسْمَاء", "maryam": "مَرْيَم", "mariam": "مَرْيَم", "sarah": "سَارَة", "hajar": "هَاجَر", "halimah": "حَلِيمَة",
+            "amina": "آمِنَة", "aminah": "آمِنَة", "najwa": "نَجْوَى", "najmah": "نَجْمَة", "nabila": "نَبِيلَة", "nabilah": "نَبِيلَة",
+            "syifa": "شِفَاء", "syifaa": "شِفَاء", "salma": "سَلْمَى", "salmah": "سَلْمَى", "safira": "سَفِيرَة", "sabrina": "صَبْرِينَا",
+            "zahra": "زَهْرَاء", "azzahra": "الزَّهْرَاء", "zahira": "ظَاهِرَة", "nur": "نُور", "nurul": "نُورُ", "nuraini": "نُورُ الْعَيْن",
+            "rahma": "رَحْمَة", "rahmah": "رَحْمَة", "maemunah": "مَيْمُونَة", "maymunah": "مَيْمُونَة", "laila": "لَيْلَى",
+            "layla": "لَيْلَى", "sakinah": "سَكِينَة", "karimah": "كَرِيمَة", "aisy": "عَائِش", "fitri": "فِطْرِي", "fitriyah": "فِطْرِيَّة",
+            "hanifah": "حَنِيفَة", "jamilah": "جَمِيلَة", "kamilah": "كَامِلَة", "latifah": "لَطِيفَة", "munirah": "مُنِيرَة",
+            "nadirah": "نَادِرَة", "syarifah": "شَرِيفَة", "wardah": "وَرْدَة", "yasmin": "يَاسْمِين", "yusra": "يُسْرَى",
+            "alfatih": "الْفَاتِح", "alfian": "أَلْفِيَان", "alfarezi": "الفارزي", "alfariz": "الفارِز", "alghifari": "الغِفَارِي", "alghazi": "الغَازِي", "alvino": "أَلْفِينُو", "arsyad": "أَرْشَد", "arsalan": "أَرْسَلَان", "arkan": "أَرْكَان", "arkananta": "أَرْكَانَنْتَا", "aryan": "أَرْيَان", "azzam": "عَزَّام", "azka": "أَزْكَى", "azriel": "أَزْرِيئِيل", "daffa": "دَافَا", "dzaky": "ذَكِي", "dzikri": "ذِكْرِي", "elhan": "إِلْهَان", "farel": "فَارِل", "fares": "فَارِس", "farzan": "فَرْزَان", "fathan": "فَتْحَان", "fattah": "فَتَّاح", "ghazi": "غَازِي", "haidar": "حَيْدَر", "hanan": "حَنَان", "ihza": "إِحْزَى", "ilyas": "إِلْيَاس", "irsyad": "إِرْشَاد", "izzan": "عِزَّان", "kaisan": "كَيْسَان", "kayyis": "كَيِّس", "keinan": "كَيْنَان", "khairan": "خَيْرَان", "malik": "مَالِك", "naufal": "نَوْفَل", "nizam": "نِظَام", "rafa": "رَفَع", "rafif": "رَفِيف", "rafsan": "رَفْسَان", "raihan": "رَيْحَان", "rayyan": "رَيَّان", "rizqan": "رِزْقَان", "syamil": "شَامِل", "syauqi": "شَوْقِي", "zayyan": "زَيَّان", "zavian": "زَافِيَان", "zidan": "زِيدَان", "ziyad": "زِيَاد", "adara": "أَدَارَا", "adelia": "أَدِيلِيَا", "aesha": "عَائِشَة", "afifah": "عَفِيفَة", "aira": "أَيْرَا", "aira humaira": "أَيْرَا حُمَيْرَاء", "aleeya": "عَلِيَّة", "aliya": "عَلِيَّة", "almira": "أَلْمِيرَا", "alya": "عَلْيَاء", "amara": "أَمَارَا", "ameera": "أَمِيرَة", "amira": "أَمِيرَة", "anaya": "عَنَايَا", "aqila": "عَقِيلَة", "aruna": "أَرُونَا", "asya": "آسْيَا", "asyifa": "الشِّفَاء", "athaya": "عَطَايَا", "aulia": "أَوْلِيَاء", "aurora": "أَوْرُورَا", "azalia": "أَزَالِيَا", "azkia": "أَزْكِيَا", "bella": "بِيلَّا", "calista": "كَالِيسْتَا", "dhiya": "ضِيَاء", "elina": "إِلِينَا", "elsa": "إِلْسَا", "fareeha": "فَرِيحَة", "fariha": "فَرِيحَة", "hana": "هَنَاء", "hanaya": "هَنَايَا", "humaira": "حُمَيْرَاء", "inara": "إِنَارَا", "jannah": "جَنَّة", "kayla": "كَيْلَا", "khansa": "الخَنْسَاء", "luna": "لُونَا", "maira": "مَايْرَا", "malika": "مَلِكَة", "naura": "نَوْرَا", "nayla": "نَيْلَى", "qanita": "قَانِتَة", "raisha": "رَائِشَة", "rania": "رَانِيَا", "safa": "صَفَا", "safiya": "صَفِيَّة", "shalima": "شَالِيمَا", "syakira": "شَاكِرَة", "talita": "تَالِيتَا", "zahira": "ظَاهِرَة", "zalfa": "زُلْفَى", "zara": "زَارَا", "zarina": "زَرِينَة", "zoya": "زُويَا"
+        };
+
+        const abjadMap = {
+            'ا': 1, 'ب': 2, 'ج': 3, 'د': 4, 'ه': 5, 'و': 6, 'ز': 7, 'ح': 8, 'ط': 9,
+            'ي': 10, 'ك': 20, 'ل': 30, 'م': 40, 'ن': 50, 'س': 60, 'ع': 70, 'ف': 80, 'ص': 90,
+            'ق': 100, 'ر': 200, 'ش': 300, 'ت': 400, 'ث': 500, 'خ': 600, 'ذ': 700, 'ض': 800, 'ظ': 900, 'غ': 1000,
+            'ة': 5, 'آ': 1, 'أ': 1, 'إ': 1, 'ئ': 10, 'ؤ': 6, 'ى': 10
+        };
+
+        const interpretations = {
+            1: "Tidak ada kebaikan sama sekali.",
+            2: "Sangat cocok, bagus, harmonis, dan penuh berkah.",
+            3: "Awalnya buruk, namun akhirnya akan mendapatkan kelapangan.",
+            4: "Banyak kebaikan dan membawa keberkahan rezeki.",
+            5: "Pertengahan, cenderung rawan jika tidak sabar.",
+            6: "Sangat buruk, pernikahan diprediksi banyak kekacauan.",
+            7: "Bagus di awal, namun berpotensi memburuk di akhir.",
+            8: "Penuh kebaikan, membawa keberuntungan dan keselamatan.",
+            9: "Sangat tidak baik, dipenuhi kesengsaraan."
+        };
+
+        const tbody = document.getElementById('refTableBody');
+        for (let i = 1; i <= 9; i++) {
+            tbody.innerHTML += `<tr><td class="px-4 py-2 font-bold">${i}</td><td class="px-4 py-2">${interpretations[i]}</td></tr>`;
+        }
+
+        function manualTransliterate(text) {
+            const map = {
+                'kh': 'خ', 'sy': 'ش', 'sh': 'ص', 'th': 'ط', 'dz': 'ذ', 'gh': 'غ',
+                'b': 'ب', 't': 'ت', 'j': 'ج', 'h': 'ه', 'd': 'د', 'r': 'ر', 'z': 'ز',
+                's': 'س', 'f': 'ف', 'k': 'ك', 'l': 'ل', 'm': 'م', 'n': 'ن', 'w': 'و',
+                'y': 'ي', "'": 'ع', "a": "", "i": "", "u": "", "e": "", "o": ""
+            };
+            let result = "";
+            let i = 0;
+            const lower = text.toLowerCase();
+            while (i < lower.length) {
+                if (i + 1 < lower.length && map[lower.substring(i, i + 2)]) {
+                    result += map[lower.substring(i, i + 2)];
+                    i += 2;
+                } else if (map[lower[i]]) {
+                    result += map[lower[i]];
+                    i++;
+                } else {
+                    i++;
+                }
+            }
+            return result;
+        }
+
+        function aiConvert() {
+            ['1', '2'].forEach(id => {
+                const inputVal = document.getElementById('latin' + id).value.toLowerCase().trim();
+                const target = document.getElementById('name' + id);
+                if (DATABASE_NAMA[inputVal]) {
+                    target.value = DATABASE_NAMA[inputVal];
+                } else if (inputVal) {
+                    target.value = manualTransliterate(inputVal);
+                }
+            });
+        }
+
+        function stripHarakat(str) { return str.replace(/[\u064B-\u065F\u0670]/g, ''); }
+
+        function getSumAndDetail(name) {
+            const cleanName = stripHarakat(name);
+            let sum = 0;
+            let detail = [];
+            for (let char of cleanName) {
+                const val = abjadMap[char] || 0;
+                sum += val;
+                if (val > 0) detail.push(`${char}(${val})`);
+            }
+            return { sum, detail: detail.join(' + ') };
+        }
+
+        function calculate() {
+            const n1 = document.getElementById('name1').value;
+            const n2 = document.getElementById('name2').value;
+            if (!n1 || !n2) return;
+            const data1 = getSumAndDetail(n1);
+            const data2 = getSumAndDetail(n2);
+            let total = data1.sum + data2.sum;
+            let remainder = total % 9;
+            if (remainder === 0) remainder = 9;
+
+            document.getElementById('breakdown').innerHTML = 
+                `Nama 1: ${data1.sum} (${data1.detail})<br>Nama 2: ${data2.sum} (${data2.detail})<br>Total: ${total} ÷ 9 = Sisa ${remainder}`;
+            document.getElementById('resultValue').innerText = `Sisa: ${remainder}`;
+            document.getElementById('resultInterpretation').innerText = interpretations[remainder];
+            document.getElementById('resultArea').classList.remove('hidden');
+
+            const suggestionArea = document.getElementById('suggestionArea');
+            if (remainder === 2 || remainder === 4 || remainder === 8) {
+                suggestionArea.classList.add('hidden');
+            } else {
+                suggestionArea.classList.remove('hidden');
+                let suggestions = ["Nur (نور, 256)", "Abd (عبد, 76)", "Muhammad (محمد, 92)", "Ahmad (أحمد, 53)", "Ali (علي, 110)"];
+                let html = "Coba tambahkan nama depan berikut:<br>";
+                suggestions.forEach(p => {
+                    const namePart = p.split(" ")[0];
+                    const valPart = parseInt(p.match(/\d+/)[0]);
+                    let newRem = (total + valPart) % 9;
+                    if (newRem === 0) newRem = 9;
+                    if (newRem === 2 || newRem === 4 || newRem === 8) {
+                        html += `• Tambahkan "${namePart}" -> Hasil: ${newRem}<br>`;
+                    }
+                });
+                document.getElementById('suggestionText').innerHTML = html;
+            }
+        }
+    </script>
+</body>
+</html>
